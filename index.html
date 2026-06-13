@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>시그마(Σ) 스마트 모둠 편성기</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts (Noto Sans KR) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+    }
+    @keyframes scaleUp {
+      from { transform: scale(0.95); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .animate-scaleUp {
+      animation: scaleUp 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
+
+  <!-- Toast Notification Container -->
+  <div id="toast" class="fixed top-5 right-5 z-50 bg-indigo-600 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-2 transform transition-all duration-300 translate-y-[-100px] opacity-0 pointer-events-none">
+    <span class="text-xl">📢</span>
+    <span id="toast-msg" class="font-semibold text-sm">알림 메시지</span>
+  </div>
+
+  <!-- Custom Confirmation Modal (No-Alert / Clear All) -->
+  <div id="clear-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 hidden">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 transform scale-95 transition-transform duration-200">
+      <div class="flex items-center gap-3 text-rose-600 mb-4">
+        <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+        <h3 class="text-lg font-bold text-slate-900">경고: 명단 전체 초기화</h3>
+      </div>
+      <p class="text-sm text-slate-600 leading-relaxed mb-6">
+        정말로 학급 학생 명단과 생성된 모둠을 전부 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.
+      </p>
+      <div class="flex justify-end gap-3">
+        <button onclick="closeClearModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-sm transition-all">
+          취소
+        </button>
+        <button onclick="confirmClearAll()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-sm transition-all">
+          전체 삭제
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header Banner -->
+  <header class="bg-indigo-950 text-white shadow-md relative overflow-hidden">
+    <div class="absolute inset-0 opacity-10 pointer-events-none">
+      <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="grid-header" width="30" height="30" patternUnits="userSpaceOnUse">
+            <path d="M 30 0 L 0 0 0 30" fill="none" stroke="white" stroke-width="1" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#grid-header)" />
+      </svg>
+    </div>
+
+    <div class="max-w-6xl mx-auto px-4 py-6 relative z-10 flex flex-col md:flex-row justify-between items-center gap-4">
+      <div class="flex items-center gap-3">
+        <div class="bg-gradient-to-tr from-indigo-500 to-violet-400 p-2.5 rounded-2xl shadow-inner text-white">
+          <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-2xl font-black tracking-tight flex items-center gap-2">
+            시그마(Σ) 스마트 모둠 편성기
+          </h1>
+          <p class="text-xs text-indigo-200 mt-0.5">고등학교 수학 협동 학습용 지능형 자동 배치 솔루션 (무설치 단일 파일 버전)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-4 bg-indigo-900/50 backdrop-blur-sm px-4 py-2 rounded-xl text-sm border border-indigo-800">
+        <div>학생 명수: <strong id="header-student-count" class="text-amber-300">0</strong>명</div>
+        <div class="h-4 w-px bg-indigo-800"></div>
+        <div>모둠 수: <strong id="header-group-count" class="text-emerald-400">0</strong>개</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation Bar -->
+  <div class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 flex justify-between items-center">
+      <nav class="flex gap-2 py-3">
+        <button id="btn-tab-students" onclick="switchTab('students')" class="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all bg-indigo-50 text-indigo-700 shadow-sm border border-indigo-200">
+          📊 학생 정보 관리
+        </button>
+        <button id="btn-tab-groups" onclick="switchTab('groups')" class="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:bg-slate-100">
+          👥 모둠 배치도
+        </button>
+        <button id="btn-tab-tools" onclick="switchTab('tools')" class="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:bg-slate-100">
+          ⏱️ 발표자 선정 & 타이머
+        </button>
+      </nav>
+
+      <button onclick="generateGroups()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all flex items-center gap-1.5">
+        🎲 자동 모둠 빌딩
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Content Container -->
+  <main class="max-w-6xl mx-auto px-4 py-8">
+    
+    <!-- TAB 1: 학생 관리 시스템 -->
+    <section id="tab-students-content" class="tab-content grid grid-cols-1 lg:grid-cols-3 gap-8">
+      
+      <!-- 왼쪽 제어 패널 -->
+      <div class="space-y-6 lg:col-span-1">
+        
+        <!-- 개별 추가 -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+          <h3 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2 border-b pb-2">
+            <span class="text-indigo-600">👤</span> 개별 학생 추가
+          </h3>
+          <form id="student-form" onsubmit="handleAddStudent(event)" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">이름</label>
+              <input type="text" id="input-name" placeholder="이름 입력" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">성별</label>
+                <select id="select-gender" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                  <option value="남">남성</option>
+                  <option value="여">여성</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">수학 수준</label>
+                <select id="select-level" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                  <option value="3">상 (A)</option>
+                  <option value="2" selected>중 (B)</option>
+                  <option value="1">하 (C)</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-lg text-sm transition-all">
+              + 리스트 추가
+            </button>
+          </form>
+        </div>
+
+        <!-- 일괄 등록 -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+          <h3 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2 border-b pb-2">
+            <span class="text-indigo-600">📋</span> 텍스트 일괄 복사/붙여넣기
+          </h3>
+          <div class="space-y-4">
+            <p class="text-xs text-slate-400 leading-relaxed">
+              한글이나 엑셀의 이름 열들을 그대로 복사하여 아래에 엔터나 쉼표로 나열하여 입력하세요.
+            </p>
+            <textarea id="textarea-bulk" rows="4" placeholder="김철수&#10;이영희&#10;박준수" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            <button onclick="handleBulkImport()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-2 rounded-lg text-sm transition-all">
+              대량 가져오기
+            </button>
+          </div>
+        </div>
+
+        <!-- 편리한 세팅 컨트롤러 -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+          <h3 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2 border-b pb-2">
+            <span class="text-indigo-600">⚙️</span> 빠른 액션 패널
+          </h3>
+          <div class="grid grid-cols-2 gap-3">
+            <button onclick="handleLoadSamples()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold py-2.5 px-3 rounded-lg border border-indigo-200 transition-all">
+              💡 샘플 데이터 탑재
+            </button>
+            <button onclick="openClearModal()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold py-2.5 px-3 rounded-lg border border-rose-200 transition-all">
+              🗑️ 명단 전체 비우기
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 오른쪽 명단 및 모둠 조건 세팅 -->
+      <div class="lg:col-span-2 space-y-6">
+        
+        <!-- 모둠 빌더 세팅 -->
+        <div class="bg-gradient-to-r from-indigo-900 to-indigo-800 p-6 rounded-2xl shadow-md text-white">
+          <h3 class="text-lg font-bold mb-4 flex items-center gap-2 text-indigo-100">
+            <span>🛠️</span> 수학 학습 균형 설정
+          </h3>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- 정렬 유형 -->
+            <div class="space-y-4">
+              <div>
+                <span class="block text-xs font-medium text-indigo-200 mb-1.5">인원 배분 목표</span>
+                <div class="flex bg-indigo-950/60 rounded-lg p-1">
+                  <button id="config-type-num" onclick="setGroupType('num_groups')" class="flex-1 text-center text-xs py-2 rounded-md font-bold transition-all bg-indigo-600 text-white">
+                    만들 모둠 개수 기준
+                  </button>
+                  <button id="config-type-size" onclick="setGroupType('size_per_group')" class="flex-1 text-center text-xs py-2 rounded-md font-bold transition-all text-indigo-300 hover:text-white">
+                    한 모둠당 명수 기준
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label id="label-group-value" class="block text-xs font-medium text-indigo-200 mb-1.5">전체 모둠 수</label>
+                <input type="number" id="input-group-value" min="1" max="30" value="4" class="w-full bg-indigo-950/80 border border-indigo-700 text-white font-bold rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              </div>
+            </div>
+
+            <!-- 수학적 구성법 -->
+            <div class="space-y-4">
+              <div>
+                <span class="block text-xs font-medium text-indigo-200 mb-1.5">수학 수준별 분배 전략</span>
+                <div class="grid grid-cols-3 bg-indigo-950/60 rounded-lg p-1">
+                  <button id="strategy-balanced" onclick="setStrategy('balanced')" class="text-center text-[11px] py-2.5 rounded-md font-bold transition-all bg-indigo-600 text-white">
+                    골고루 혼합
+                  </button>
+                  <button id="strategy-homogeneous" onclick="setStrategy('homogeneous')" class="text-center text-[11px] py-2.5 rounded-md font-bold transition-all text-indigo-300 hover:text-white">
+                    수준별 동질
+                  </button>
+                  <button id="strategy-random" onclick="setStrategy('random')" class="text-center text-[11px] py-2.5 rounded-md font-bold transition-all text-indigo-300 hover:text-white">
+                    전체 랜덤
+                  </button>
+                </div>
+              </div>
+
+              <div class="space-y-2 pt-1">
+                <label class="flex items-center gap-2 cursor-pointer text-xs text-indigo-100">
+                  <input type="checkbox" id="check-gender-balance" checked class="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4 bg-indigo-950/60 border-indigo-700 cursor-pointer">
+                  <span>성비 균등화 필터 사용</span>
+                </label>
+                
+                <label class="flex items-center gap-2 cursor-pointer text-xs text-indigo-100">
+                  <input type="checkbox" id="check-assign-roles" checked class="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4 bg-indigo-950/60 border-indigo-700 cursor-pointer">
+                  <span>모둠 내 수학적 전담 역할 배정</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-6 border-t border-indigo-700 pt-4 flex justify-end">
+            <button onclick="generateGroups()" class="bg-amber-400 hover:bg-amber-500 text-slate-900 font-extrabold px-8 py-3 rounded-xl shadow-lg transition-all text-sm flex items-center gap-2">
+              🎲 이 배정 조건으로 모둠 편성
+            </button>
+          </div>
+        </div>
+
+        <!-- 학생 리스트 테이블 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+            <h3 class="font-bold text-slate-800 flex items-center gap-2">
+              <span>👥</span> 학급 총 인원 명단 (<span id="stats-total-count">0</span>명)
+            </h3>
+            <div class="flex gap-2">
+              <span class="px-2.5 py-1 bg-sky-100 text-sky-800 text-[11px] font-bold rounded-full">
+                상 (A): <span id="stats-level3-count">0</span>명
+              </span>
+              <span class="px-2.5 py-1 bg-emerald-100 text-emerald-800 text-[11px] font-bold rounded-full">
+                중 (B): <span id="stats-level2-count">0</span>명
+              </span>
+              <span class="px-2.5 py-1 bg-amber-100 text-amber-800 text-[11px] font-bold rounded-full">
+                하 (C): <span id="stats-level1-count">0</span>명
+              </span>
+            </div>
+          </div>
+
+          <div id="no-students-placeholder" class="py-24 text-center hidden">
+            <div class="text-4xl mb-3">📐</div>
+            <p class="text-sm font-semibold text-slate-400">등록된 학생 목록이 비어있습니다.</p>
+            <p class="text-xs text-slate-400 mt-1">왼쪽의 샘플 데이터를 가져오거나 개별 추가를 통해 입력하세요.</p>
+          </div>
+
+          <div id="table-container" class="overflow-x-auto max-h-96">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                <tr>
+                  <th class="py-3 px-6">번호</th>
+                  <th class="py-3 px-6">이름</th>
+                  <th class="py-3 px-6">성별</th>
+                  <th class="py-3 px-6 text-center">수학 등급</th>
+                  <th class="py-3 px-6 text-center">삭제</th>
+                </tr>
+              </thead>
+              <tbody id="student-table-body" class="divide-y divide-slate-100">
+                <!-- Dynamic Content -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- TAB 2: 모둠 배치도 및 수동 조정 -->
+    <section id="tab-groups-content" class="tab-content hidden space-y-6">
+      
+      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div class="flex items-center gap-3">
+          <div class="p-2 bg-indigo-50 rounded-xl">
+            <svg class="w-6 h-6 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-800 text-sm">클릭 기반 스와프 (Swap) 교환 조정</h3>
+            <p class="text-xs text-slate-400">다른 모둠으로 보낼 학생을 터치/클릭한 후 바꿀 대상을 누르면 즉시 두 사람의 위치가 변경됩니다.</p>
+          </div>
+        </div>
+        
+        <div class="flex gap-2 w-full md:w-auto">
+          <button onclick="handleExportCSV()" class="flex-1 md:flex-none bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5">
+            📥 엑셀(CSV) 저장
+          </button>
+          <button onclick="generateGroups()" class="flex-1 md:flex-none bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold px-4 py-2.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5">
+            🔄 모둠 재배분
+          </button>
+          <button onclick="window.print()" class="flex-1 md:flex-none bg-slate-800 hover:bg-slate-900 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5">
+            🖨️ 배치표 인쇄
+          </button>
+        </div>
+      </div>
+
+      <!-- Swap Pending Message Box -->
+      <div id="swap-banner" class="bg-amber-50 border border-amber-200 text-amber-800 px-5 py-3.5 rounded-2xl hidden flex justify-between items-center animate-pulse">
+        <span class="text-xs font-semibold">
+          📌 <strong>교환 대기중:</strong> 자리를 교체할 다른 모둠의 파트너 학생을 추가로 선택해 주세요.
+        </span>
+        <button onclick="cancelSwap()" class="text-xs font-bold bg-amber-200/80 hover:bg-amber-200 text-amber-900 px-3 py-1.5 rounded-lg transition-all">
+          선택 취소
+        </button>
+      </div>
+
+      <div id="no-groups-placeholder" class="py-24 text-center bg-white rounded-2xl border border-slate-200 hidden">
+        <div class="text-4xl mb-3">🎲</div>
+        <p class="text-sm font-semibold text-slate-500">배치된 수학 모둠이 아직 존재하지 않습니다.</p>
+        <p class="text-xs text-slate-400 mt-1">학생 정보 탭에서 하단의 '이 배정 조건으로 모둠 편성'을 실행해 보세요.</p>
+      </div>
+
+      <!-- Group Cards Grid -->
+      <div id="groups-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Dynamic Cards -->
+      </div>
+
+    </section>
+
+    <!-- TAB 3: 수학 클래스 발표 도구 -->
+    <section id="tab-tools-content" class="tab-content hidden grid grid-cols-1 lg:grid-cols-2 gap-8">
+      
+      <!-- 스피너/무작위 발표기 -->
+      <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900 mb-2 flex items-center gap-2 border-b pb-3">
+            <span>🎯</span> 무작위 칠판 발표자 선정기
+          </h3>
+          <p class="text-xs text-slate-400 leading-relaxed mb-6">
+            오늘의 수학식 유도 및 정리 증명을 모둠을 대표하여 설명할 발표자를 랜덤으로 추천합니다.
+          </p>
+
+          <div class="bg-slate-950 text-white rounded-2xl p-8 text-center min-h-[17rem] flex flex-col items-center justify-center relative overflow-hidden">
+            <div class="absolute inset-0 opacity-10 pointer-events-none select-none">
+              <span class="absolute top-4 left-4 text-xs font-mono">f(x) = sin(x) + C</span>
+              <span class="absolute bottom-8 right-6 text-sm font-mono">\sum_{i=1}^n i^2</span>
+              <span class="absolute top-1/2 left-6 text-xs font-mono">E = mc^2</span>
+              <span class="absolute bottom-4 left-1/3 text-xs font-mono">a^2 + b^2 = c^2</span>
+            </div>
+
+            <div id="picker-display" class="space-y-4">
+              <!-- Default state rendered via JS -->
+              <div class="space-y-2">
+                <div class="text-5xl mb-2">📐</div>
+                <p class="font-bold text-slate-300">발표자 추천 준비</p>
+                <p class="text-slate-500 text-xs">하단 버튼을 터치하면 무작위 수학적 연산을 통해 타겟을 추출합니다.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-6 pt-4 border-t">
+          <button id="btn-picker" onclick="pickRandomPresenter()" class="w-full bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-extrabold py-4 rounded-xl shadow-lg transition-all text-sm">
+            🎰 무작위 발표자 선정
+          </button>
+        </div>
+      </div>
+
+      <!-- 타이머 카드 -->
+      <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900 mb-2 flex items-center gap-2 border-b pb-3">
+            <span>⏱️</span> 수학 활동 전용 타이머
+          </h3>
+          <p class="text-xs text-slate-400 leading-relaxed mb-6">
+            수학 서술형 증명 모둠 토론이나 풀이 경쟁 시 명확하게 제한 시간을 제어할 수 있습니다.
+          </p>
+
+          <div class="bg-slate-50 text-slate-800 border-2 border-slate-100 rounded-2xl p-10 text-center flex flex-col items-center justify-center min-h-[17rem]">
+            <div id="timer-display" class="text-7xl font-mono font-black tracking-tight text-slate-800">
+              10:00
+            </div>
+            <div class="mt-6 flex gap-2">
+              <button onclick="setTimerTime(180)" class="px-4 py-1.5 bg-slate-200 hover:bg-slate-300 text-xs font-semibold rounded-lg text-slate-700 transition-all">
+                3분 (핵심 탐구)
+              </button>
+              <button onclick="setTimerTime(300)" class="px-4 py-1.5 bg-slate-200 hover:bg-slate-300 text-xs font-semibold rounded-lg text-slate-700 transition-all">
+                5분 (문제 풀이)
+              </button>
+              <button onclick="setTimerTime(600)" class="px-4 py-1.5 bg-slate-200 hover:bg-slate-300 text-xs font-semibold rounded-lg text-slate-700 transition-all">
+                10분 (정리 토론)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-6 pt-4 border-t flex gap-4">
+          <button id="btn-timer-toggle" onclick="toggleTimer()" class="flex-1 font-bold py-4 rounded-xl shadow-lg transition-all text-sm bg-emerald-600 hover:bg-emerald-700 text-white">
+            ▶️ 수학 시간 타이머 가동
+          </button>
+          <button onclick="resetTimer()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-6 py-4 rounded-xl text-sm transition-all">
+            🔄 초기화
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- 하단 푸터 -->
+  <footer class="bg-slate-100 text-slate-400 text-xs text-center py-8 border-t border-slate-200 mt-12 space-y-1">
+    <p>📐 고등학교 수학 수업 스마트 교구용 오픈소스 웹 어플리케이션</p>
+    <p>모든 데이터는 브라우저 내부 스토리지에 안전히 저장됩니다.</p>
+  </footer>
+
+  <!-- --- JAVASCRIPT STATE & LOGIC --- -->
+  <script>
+    // --- STATE ---
+    let students = [];
+    let groups = [];
+    let activeTab = 'students';
+    let selectedForSwap = null; // { groupId, studentId }
+
+    // Config State
+    let config = {
+      groupType: 'num_groups',
+      groupValue: 4,
+      balanceStrategy: 'balanced',
+      genderBalance: true,
+      assignRoles: true
+    };
+
+    // Timer & Picker State
+    let timerTime = 600;
+    let timerInterval = null;
+    let pickerRunning = false;
+
+    // Default Sample Students
+    const sampleStudents = [
+      { id: '1', name: '김민준', level: 3, gender: '남' },
+      { id: '2', name: '이서연', level: 2, gender: '여' },
+      { id: '3', name: '박예준', level: 1, gender: '남' },
+      { id: '4', name: '최지우', level: 2, gender: '여' },
+      { id: '5', name: '정도현', level: 3, gender: '남' },
+      { id: '6', name: '한지민', level: 2, gender: '여' },
+      { id: '7', name: '윤준우', level: 1, gender: '남' },
+      { id: '8', name: '임채원', level: 3, gender: '여' },
+      { id: '9', name: '송우진', level: 2, gender: '남' },
+      { id: '10', name: '오윤아', level: 1, gender: '여' },
+      { id: '11', name: '신지후', level: 3, gender: '남' },
+      { id: '12', name: '강수아', level: 2, gender: '여' },
+      { id: '13', name: '조현우', level: 1, gender: '남' },
+      { id: '14', name: '백하은', level: 2, gender: '여' },
+      { id: '15', name: '전민서', level: 3, gender: '여' },
+      { id: '16', name: '황성민', level: 2, gender: '남' }
+    ];
+
+    // --- LIFE CYCLE INIT ---
+    window.addEventListener('DOMContentLoaded', () => {
+      // Load Data
+      const saved = localStorage.getItem('math_students');
+      if (saved) {
+        try {
+          students = JSON.parse(saved);
+        } catch (e) {
+          students = [...sampleStudents];
+        }
+      } else {
+        students = [...sampleStudents];
+      }
+      
+      // Initial Render
+      updateDOM();
+    });
+
+    // Save To Storage
+    function saveState() {
+      localStorage.setItem('math_students', JSON.stringify(students));
+    }
+
+    // --- TOAST HELPER ---
+    let toastTimeout = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      toastMsg.innerText = msg;
+      
+      toast.style.transform = 'translateY(0)';
+      toast.style.opacity = '1';
+      
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.style.transform = 'translateY(-100px)';
+        toast.style.opacity = '0';
+      }, 3000);
+    }
+
+    // --- TAB CONTROLLER ---
+    function switchTab(tabId) {
+      activeTab = tabId;
+      
+      // Update Tab Button Styles
+      const tabs = ['students', 'groups', 'tools'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`btn-tab-${t}`);
+        const content = document.getElementById(`tab-${t}-content`);
+        
+        if (t === tabId) {
+          btn.className = "flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all bg-indigo-50 text-indigo-700 shadow-sm border border-indigo-200";
+          content.classList.remove('hidden');
+        } else {
+          btn.className = "flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:bg-slate-100";
+          content.classList.add('hidden');
+        }
+      });
+
+      if (tabId === 'groups') {
+        renderGroups();
+      }
+    }
+
+    // --- CONFIG SETTERS ---
+    function setGroupType(type) {
+      config.groupType = type;
+      const btnNum = document.getElementById('config-type-num');
+      const btnSize = document.getElementById('config-type-size');
+      const labelValue = document.getElementById('label-group-value');
+      const inputValue = document.getElementById('input-group-value');
+
+      if (type === 'num_groups') {
+        btnNum.className = "flex-1 text-center text-xs py-2 rounded-md font-bold transition-all bg-indigo-600 text-white";
+        btnSize.className = "flex-1 text-center text-xs py-2 rounded-md font-bold transition-all text-indigo-300 hover:text-white";
+        labelValue.innerText = "전체 모둠 수";
+        inputValue.value = 4;
+      } else {
+        btnNum.className = "flex-1 text-center text-xs py-2 rounded-md font-bold transition-all text-indigo-300 hover:text-white";
+        btnSize.className = "flex-1 text-center text-xs py-2 rounded-md font-bold transition-all bg-indigo-600 text-white";
+        labelValue.innerText = "모둠당 정원";
+        inputValue.value = 4;
+      }
+    }
+
+    function setStrategy(strategy) {
+      config.balanceStrategy = strategy;
+      const strategies = ['balanced', 'homogeneous', 'random'];
+      
+      strategies.forEach(s => {
+        const btn = document.getElementById(`strategy-${s}`);
+        if (s === strategy) {
+          btn.className = "text-center text-[11px] py-2.5 rounded-md font-bold transition-all bg-indigo-600 text-white";
+        } else {
+          btn.className = "text-center text-[11px] py-2.5 rounded-md font-bold transition-all text-indigo-300 hover:text-white";
+        }
+      });
+
+      // homogeneous에서는 성비 균등화 비활성화 연계
+      const genderChk = document.getElementById('check-gender-balance');
+      if (strategy === 'homogeneous') {
+        genderChk.disabled = true;
+        genderChk.parentElement.classList.add('opacity-50');
+      } else {
+        genderChk.disabled = false;
+        genderChk.parentElement.classList.remove('opacity-50');
+      }
+    }
+
+    // --- CORE RENDERING ---
+    function updateDOM() {
+      // Counters & Headers
+      document.getElementById('header-student-count').innerText = students.length;
+      document.getElementById('header-group-count').innerText = groups.length;
+      document.getElementById('stats-total-count').innerText = students.length;
+
+      const level3 = students.filter(s => s.level === 3).length;
+      const level2 = students.filter(s => s.level === 2).length;
+      const level1 = students.filter(s => s.level === 1).length;
+
+      document.getElementById('stats-level3-count').innerText = level3;
+      document.getElementById('stats-level2-count').innerText = level2;
+      document.getElementById('stats-level1-count').innerText = level1;
+
+      // Table Render
+      const tbody = document.getElementById('student-table-body');
+      const placeholder = document.getElementById('no-students-placeholder');
+      const tableContainer = document.getElementById('table-container');
+
+      if (students.length === 0) {
+        placeholder.classList.remove('hidden');
+        tableContainer.classList.add('hidden');
+      } else {
+        placeholder.classList.add('hidden');
+        tableContainer.classList.remove('hidden');
+        
+        tbody.innerHTML = students.map((student, index) => {
+          const levelText = student.level === 3 ? '상 (A)' : student.level === 2 ? '중 (B)' : '하 (C)';
+          const levelClass = student.level === 3 ? 'bg-indigo-600 text-white' : student.level === 2 ? 'bg-emerald-500 text-white' : 'bg-amber-400 text-slate-800';
+          const genderClass = student.gender === '남' ? 'bg-indigo-50 text-indigo-600' : 'bg-pink-50 text-pink-600';
+
+          return `
+            <tr class="hover:bg-slate-50 transition-colors">
+              <td class="py-3.5 px-6 text-slate-400 font-medium">${index + 1}</td>
+              <td class="py-3.5 px-6 font-semibold text-slate-800">${student.name}</td>
+              <td class="py-3.5 px-6">
+                <span class="px-2.5 py-0.5 rounded text-xs font-bold ${genderClass}">${student.gender}</span>
+              </td>
+              <td class="py-3.5 px-6 text-center">
+                <span class="px-3 py-1 rounded-full text-xs font-bold ${levelClass}">${levelText}</span>
+              </td>
+              <td class="py-3.5 px-6 text-center">
+                <button onclick="handleDeleteStudent('${student.id}')" class="text-rose-500 hover:text-rose-700 hover:bg-rose-50 px-2 py-1 rounded-md text-xs font-semibold transition-all">삭제</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    // --- STUDENT LOGIC ---
+    function handleAddStudent(e) {
+      e.preventDefault();
+      const nameInput = document.getElementById('input-name');
+      const genderInput = document.getElementById('select-gender');
+      const levelInput = document.getElementById('select-level');
+
+      const name = nameInput.value.trim();
+      if (!name) return;
+
+      const newStudent = {
+        id: Date.now().toString(),
+        name: name,
+        level: parseInt(levelInput.value),
+        gender: genderInput.value
+      };
+
+      students.push(newStudent);
+      saveState();
+      nameInput.value = '';
+      updateDOM();
+      showToast(`학생 '${newStudent.name}' 추가 완료!`);
+    }
+
+    function handleDeleteStudent(id) {
+      students = students.filter(s => s.id !== id);
+      saveState();
+      updateDOM();
+    }
+
+    function handleBulkImport() {
+      const textarea = document.getElementById('textarea-bulk');
+      const bulkInput = textarea.value.trim();
+      if (!bulkInput) return;
+
+      const lines = bulkInput.split(/[\n,]+/);
+      const parsed = lines.map((line, idx) => {
+        const name = line.trim();
+        if (!name) return null;
+        
+        // Randomly assign level (1~3) and gender
+        const level = Math.floor(Math.random() * 3) + 1;
+        const gender = idx % 2 === 0 ? '남' : '여';
+        return {
+          id: (Date.now() + idx).toString(),
+          name,
+          level,
+          gender
+        };
+      }).filter(Boolean);
+
+      students = [...students, ...parsed];
+      saveState();
+      textarea.value = '';
+      updateDOM();
+      showToast(`${parsed.length}명의 학생이 대량 추가되었습니다.`);
+    }
+
+    function handleLoadSamples() {
+      students = [...sampleStudents];
+      saveState();
+      updateDOM();
+      showToast('샘플 학생 데이터가 탑재되었습니다.');
+    }
+
+    // Modal Control
+    function openClearModal() {
+      document.getElementById('clear-modal').classList.remove('hidden');
+    }
+    function closeClearModal() {
+      document.getElementById('clear-modal').classList.add('hidden');
+    }
+    function confirmClearAll() {
+      students = [];
+      groups = [];
+      saveState();
+      closeClearModal();
+      updateDOM();
+      showToast('모든 명단과 모둠이 전체 초기화되었습니다.');
+    }
+
+    // Utility Shuffle
+    function shuffle(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    // --- ALGORITHM: MOODUM GROUPING ---
+    function generateGroups() {
+      if (students.length === 0) {
+        showToast('편성할 학생이 없습니다. 명단을 먼저 준비해주세요.');
+        return;
+      }
+
+      const inputVal = parseInt(document.getElementById('input-group-value').value) || 4;
+      const val = Math.max(1, inputVal);
+
+      let numGroups = 4;
+      if (config.groupType === 'num_groups') {
+        numGroups = Math.min(val, students.length);
+      } else {
+        numGroups = Math.max(1, Math.ceil(students.length / val));
+      }
+
+      if (numGroups <= 0) numGroups = 1;
+
+      // Group templates
+      let resultGroups = Array.from({ length: numGroups }, (_, i) => ({
+        id: `group-${i + 1}`,
+        name: `수학 ${i + 1}모둠`,
+        members: []
+      }));
+
+      // Roles
+      const mathRoles = [
+        '📐 이끄미 (소통 & 발표 조율)',
+        '📝 기록이 (풀이과정 판서/기록)',
+        '🧮 풀이이 (연산 및 도구 조작)',
+        '🔍 검산이 (식 오류 검정 및 피드백)'
+      ];
+
+      const strategy = config.balanceStrategy;
+      const optGender = document.getElementById('check-gender-balance').checked;
+      const optRoles = document.getElementById('check-assign-roles').checked;
+
+      let pool = shuffle(students);
+
+      if (strategy === 'balanced') {
+        const level3 = pool.filter(s => s.level === 3);
+        const level2 = pool.filter(s => s.level === 2);
+        const level1 = pool.filter(s => s.level === 1);
+
+        let groupIdx = 0;
+        level3.forEach(s => {
+          resultGroups[groupIdx % numGroups].members.push(s);
+          groupIdx++;
+        });
+        level2.forEach(s => {
+          resultGroups[groupIdx % numGroups].members.push(s);
+          groupIdx++;
+        });
+        level1.forEach(s => {
+          resultGroups[groupIdx % numGroups].members.push(s);
+          groupIdx++;
+        });
+
+      } else if (strategy === 'homogeneous') {
+        const sortedByLevel = [...pool].sort((a, b) => b.level - a.level);
+        let currentGroup = 0;
+        const targetSize = Math.ceil(students.length / numGroups);
+
+        sortedByLevel.forEach(s => {
+          if (resultGroups[currentGroup].members.length >= targetSize && currentGroup < numGroups - 1) {
+            currentGroup++;
+          }
+          resultGroups[currentGroup].members.push(s);
+        });
+
+      } else {
+        // Complete Random
+        if (optGender) {
+          const males = pool.filter(s => s.gender === '남');
+          const females = pool.filter(s => s.gender === '여');
+          let gIdx = 0;
+          males.forEach(m => {
+            resultGroups[gIdx % numGroups].members.push(m);
+            gIdx++;
+          });
+          females.forEach(f => {
+            resultGroups[gIdx % numGroups].members.push(f);
+            gIdx++;
+          });
+        } else {
+          pool.forEach((s, idx) => {
+            resultGroups[idx % numGroups].members.push(s);
+          });
+        }
+      }
+
+      // Role assigning
+      if (optRoles) {
+        resultGroups = resultGroups.map(group => {
+          const shuffledMembers = shuffle(group.members);
+          const membersWithRoles = group.members.map(member => {
+            const roleIdx = shuffledMembers.findIndex(m => m.id === member.id);
+            const role = mathRoles[roleIdx % mathRoles.length];
+            return { ...member, role };
+          });
+          return { ...group, members: membersWithRoles };
+        });
+      } else {
+        resultGroups = resultGroups.map(group => ({
+          ...group,
+          members: group.members.map(m => ({ ...m, role: undefined }))
+        }));
+      }
+
+      groups = resultGroups;
+      switchTab('groups');
+      showToast('새로운 수학 모둠이 편성되었습니다! 📐');
+    }
+
+    // --- RENDER GROUPS WITH CLICK-TO-SWAP ---
+    function renderGroups() {
+      const grid = document.getElementById('groups-grid');
+      const placeholder = document.getElementById('no-groups-placeholder');
+      const banner = document.getElementById('swap-banner');
+
+      // Update Swap Banner
+      if (selectedForSwap) {
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      if (groups.length === 0) {
+        placeholder.classList.remove('hidden');
+        grid.innerHTML = '';
+        return;
+      }
+
+      placeholder.classList.add('hidden');
+
+      grid.innerHTML = groups.map(group => {
+        // Calculate Statistics
+        let sumLevel = 0;
+        let mCount = 0;
+        let fCount = 0;
+        group.members.forEach(m => {
+          sumLevel += m.level;
+          if (m.gender === '남') mCount++;
+          else fCount++;
+        });
+        const avgLevel = group.members.length > 0 ? (sumLevel / group.members.length).toFixed(1) : '0.0';
+
+        const membersHTML = group.members.map(member => {
+          const isSelected = selectedForSwap && selectedForSwap.studentId === member.id;
+          const swapClass = isSelected ? 'bg-amber-100 border-2 border-dashed border-amber-500 shadow-inner scale-95' : 'hover:bg-indigo-50/50 border-transparent';
+          const badgeClass = member.level === 3 ? 'bg-indigo-100 text-indigo-800' : member.level === 2 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800';
+          const genderBadge = member.gender === '남' ? 'bg-indigo-50 text-indigo-600' : 'bg-pink-50 text-pink-600';
+
+          const roleHTML = member.role ? `
+            <div class="mt-2 text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-md border border-indigo-100/50">
+              ${member.role}
+            </div>
+          ` : '';
+
+          return `
+            <div onclick="handleSelectMember('${group.id}', '${member.id}')" class="flex flex-col p-3 my-1.5 rounded-xl cursor-pointer border transition-all ${swapClass}">
+              <div class="flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-sm text-slate-800">${member.name}</span>
+                  <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${badgeClass}">L${member.level}</span>
+                </div>
+                <span class="text-xs font-semibold px-2 py-0.5 rounded ${genderBadge}">${member.gender}</span>
+              </div>
+              ${roleHTML}
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden hover:shadow-md transition-all">
+            <div class="bg-indigo-900 text-white px-5 py-3.5 flex justify-between items-center">
+              <h4 class="font-bold text-sm tracking-wide">${group.name}</h4>
+              <div class="flex gap-1.5">
+                <span class="bg-indigo-950 text-indigo-300 text-[10px] font-bold px-2 py-0.5 rounded">수준평균 ${avgLevel}</span>
+                <span class="bg-indigo-950 text-indigo-300 text-[10px] font-bold px-2 py-0.5 rounded">남${mCount}/여${fCount}</span>
+              </div>
+            </div>
+            <div class="p-4 divide-y divide-slate-100">
+              ${group.members.length === 0 ? '<div class="py-8 text-center text-xs text-slate-400">모둠원이 비었습니다.</div>' : membersHTML}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Header values
+      document.getElementById('header-group-count').innerText = groups.length;
+    }
+
+    // Swap Logic
+    function handleSelectMember(groupId, studentId) {
+      if (!selectedForSwap) {
+        selectedForSwap = { groupId, studentId };
+        showToast('이동교체할 타겟 모둠의 학생을 추가 클릭해 주세요.');
+        renderGroups();
+      } else {
+        if (selectedForSwap.studentId === studentId) {
+          selectedForSwap = null;
+          renderGroups();
+          return;
+        }
+
+        const sourceGroupId = selectedForSwap.groupId;
+        const targetGroupId = groupId;
+
+        // Perform Swapping in Groups Array
+        const updatedGroups = groups.map(g => {
+          const newMembers = g.members.map(m => {
+            if (g.id === sourceGroupId && m.id === selectedForSwap.studentId) {
+              const targetStudent = groups.find(tg => tg.id === targetGroupId).members.find(tm => tm.id === studentId);
+              return { ...targetStudent, role: m.role };
+            }
+            if (g.id === targetGroupId && m.id === studentId) {
+              const sourceStudent = groups.find(sg => sg.id === sourceGroupId).members.find(sm => sm.id === selectedForSwap.studentId);
+              return { ...sourceStudent, role: m.role };
+            }
+            return m;
+          });
+          return { ...g, members: newMembers };
+        });
+
+        groups = updatedGroups;
+        selectedForSwap = null;
+        showToast('두 학생의 모둠 배치가 성공적으로 스와프 교환되었습니다.');
+        renderGroups();
+      }
+    }
+
+    function cancelSwap() {
+      selectedForSwap = null;
+      renderGroups();
+    }
+
+    // --- EXCEL EXPORT (CSV) ---
+    function handleExportCSV() {
+      if (groups.length === 0) {
+        showToast('내보낼 모둠 데이터가 존재하지 않습니다.');
+        return;
+      }
+
+      let csvContent = "\uFEFF"; // BOM support for Korean excel
+      csvContent += "모둠명,이름,성별,수학 수준,역할\n";
+
+      groups.forEach(g => {
+        g.members.forEach(m => {
+          const levelStr = m.level === 3 ? '상(A)' : m.level === 2 ? '중(B)' : '하(C)';
+          const roleStr = m.role ? m.role.replace(/,/g, '') : '일반원';
+          csvContent += `"${g.name}","${m.name}","${m.gender}","${levelStr}","${roleStr}"\n`;
+        });
+      });
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `수학_모둠_배치표_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('CSV 파일 다운로드가 완료되었습니다.');
+    }
+
+    // --- TIMERS ---
+    function formatTime(secs) {
+      const m = Math.floor(secs / 60);
+      const s = secs % 60;
+      return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    }
+
+    function updateTimerUI() {
+      const display = document.getElementById('timer-display');
+      display.innerText = formatTime(timerTime);
+      if (timerTime < 60) {
+        display.className = 'text-7xl font-mono font-black tracking-tight text-rose-600 animate-pulse';
+      } else {
+        display.className = 'text-7xl font-mono font-black tracking-tight text-slate-800';
+      }
+    }
+
+    function setTimerTime(seconds) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerTime = seconds;
+      document.getElementById('btn-timer-toggle').innerText = '▶️ 수학 시간 타이머 가동';
+      document.getElementById('btn-timer-toggle').className = 'flex-1 font-bold py-4 rounded-xl shadow-lg transition-all text-sm bg-emerald-600 hover:bg-emerald-700 text-white';
+      updateTimerUI();
+    }
+
+    function toggleTimer() {
+      const btn = document.getElementById('btn-timer-toggle');
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        btn.innerText = '▶️ 수학 시간 타이머 가동';
+        btn.className = 'flex-1 font-bold py-4 rounded-xl shadow-lg transition-all text-sm bg-emerald-600 hover:bg-emerald-700 text-white';
+      } else {
+        btn.innerText = '⏸️ 모둠활동 정지';
+        btn.className = 'flex-1 font-bold py-4 rounded-xl shadow-lg transition-all text-sm bg-rose-500 hover:bg-rose-600 text-white';
+        timerInterval = setInterval(() => {
+          if (timerTime <= 1) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            timerTime = 0;
+            btn.innerText = '▶️ 수학 시간 타이머 가동';
+            btn.className = 'flex-1 font-bold py-4 rounded-xl shadow-lg transition-all text-sm bg-emerald-600 hover:bg-emerald-700 text-white';
+            showToast('⏰ 제한시간 완료! 탐구 활동 결과를 정리해주세요.');
+          } else {
+            timerTime--;
+          }
+          updateTimerUI();
+        }, 1000);
+      }
+    }
+
+    function resetTimer() {
+      setTimerTime(600);
+    }
+
+    // --- RANDOM PRESENTER PICKER ---
+    function pickRandomPresenter() {
+      if (groups.length === 0) {
+        showToast('무작위 추천 대상 모둠이 존재하지 않습니다. 먼저 모둠 생성을 완료하세요.');
+        return;
+      }
+
+      const activeGroups = groups.filter(g => g.members.length > 0);
+      if (activeGroups.length === 0) {
+        showToast('유효한 모둠원이 존재하지 않습니다.');
+        return;
+      }
+
+      const btn = document.getElementById('btn-picker');
+      const display = document.getElementById('picker-display');
+
+      btn.disabled = true;
+      pickerRunning = true;
+
+      let counter = 0;
+      const interval = setInterval(() => {
+        const tempGroup = activeGroups[Math.floor(Math.random() * activeGroups.length)];
+        const tempStudent = tempGroup.members[Math.floor(Math.random() * tempGroup.members.length)];
+        
+        display.innerHTML = `
+          <div class="space-y-3">
+            <div class="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-indigo-500 mb-2"></div>
+            <div class="text-indigo-400 text-3xl font-extrabold">확률 계산 처리 중...</div>
+            <p class="text-slate-500 text-xs font-mono">Selecting with complete mathematical fairness</p>
+          </div>
+        `;
+
+        counter++;
+        if (counter > 15) {
+          clearInterval(interval);
+          
+          const finalGroup = activeGroups[Math.floor(Math.random() * activeGroups.length)];
+          const finalStudent = finalGroup.members[Math.floor(Math.random() * finalGroup.members.length)];
+          
+          display.innerHTML = `
+            <div class="space-y-4 animate-scaleUp">
+              <div class="inline-block bg-amber-400 text-slate-950 font-black px-4 py-1.5 rounded-full text-xs">
+                ${finalGroup.name}
+              </div>
+              <h4 class="text-6xl font-black text-white tracking-wider drop-shadow-lg">
+                ${finalStudent.name}
+              </h4>
+              <div class="text-xs text-slate-400">
+                성취 수준: L${finalStudent.level} | 역할: ${finalStudent.role || '일반 참여자'}
+              </div>
+              <p class="text-indigo-300 text-sm font-semibold">선정된 학생은 풀이 과정을 칠판에 적어주세요! 📐</p>
+            </div>
+          `;
+
+          btn.disabled = false;
+          pickerRunning = false;
+        }
+      }, 150);
+    }
+  </script>
+</body>
+</html>
